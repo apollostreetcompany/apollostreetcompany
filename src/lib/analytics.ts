@@ -58,6 +58,7 @@ let state: AnalyticsState = {
   openpanel: 'idle',
 }
 const listeners = new Set<() => void>()
+const stopCallbacks = new Set<() => void>()
 let initialized = false
 let offInMemory = false
 let pageviewCaptured = false
@@ -291,11 +292,26 @@ function startOpenPanel() {
   }
 }
 
+export function isAnalyticsPermitted() {
+  return permitted()
+}
+
+export function onAnalyticsStop(callback: () => void) {
+  stopCallbacks.add(callback)
+}
+
+function notifyStopCallbacks() {
+  for (const callback of Array.from(stopCallbacks)) {
+    try { callback() } catch {}
+  }
+}
+
 export function turnAnalyticsOff() {
   offInMemory = true
   stopPostHog()
   stopDatafast()
   stopOpenPanel()
+  notifyStopCallbacks()
   let preference: Preference = 'off-unsaved'
   try {
     localStorage.setItem(PREFERENCE_KEY, '1')
@@ -320,6 +336,7 @@ export function initializeAnalytics() {
       stopPostHog()
       stopDatafast()
       stopOpenPanel()
+      notifyStopCallbacks()
       update({ posthog: 'stopped', datafast: 'stopped', openpanel: 'stopped' })
     }
   })
